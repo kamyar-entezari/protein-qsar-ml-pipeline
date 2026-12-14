@@ -1,5 +1,6 @@
 from catboost import CatBoostClassifier
 from sklearn.metrics import roc_auc_score
+import pandas as pd
 
 
 def train_eval(x_train, y_train, x_val, y_val, iterations=1000, lr=0.1, depth=6, l2_leaf_reg=3, auto_class_weights='Balanced'):
@@ -12,7 +13,8 @@ def train_eval(x_train, y_train, x_val, y_val, iterations=1000, lr=0.1, depth=6,
                                eval_metric = 'AUC', 
                                random_seed = 42,
                                verbose = 50,
-                               auto_class_weights=auto_class_weights)
+                               auto_class_weights=auto_class_weights,
+                               thread_count=-1)  
     
     
     # Train the model with early stopping
@@ -24,5 +26,11 @@ def train_eval(x_train, y_train, x_val, y_val, iterations=1000, lr=0.1, depth=6,
     
     # Print the validation AUC score
     print(f"Validation roc_auc: {auc_score:.4f}")
+    
+    # Print feature importances
+    important_features = model.feature_importances_
+    importance_df = pd.Series(important_features, index=x_train.columns)
+    print(f"Feature importances:\n\n{importance_df.sort_values(ascending=False).head(10)}\n")
+    
     
     return model, auc_score
