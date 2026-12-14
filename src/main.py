@@ -1,0 +1,30 @@
+import pandas as pd
+
+from clean import basic_clean
+from features import extract_features
+from split import make_split
+from train import train_eval
+
+
+# Load the raw data
+df = pd.read_csv('../data/raw/egfr_binders.csv')
+
+
+df_clean = basic_clean(df)
+
+# Extract features and target variable
+X = extract_features(df_clean)
+y = df_clean['binding']
+
+# Split the data into training and validation sets
+x_train, x_val, y_train, y_val = make_split(X, y)
+
+
+# Train and evaluate the model
+auc_score, model = train_eval(x_train, y_train, 
+                              x_val, y_val, 
+                              iterations=1000, 
+                              lr=0.1, 
+                              depth=6, 
+                              l2_leaf_reg=3, 
+                              auto_class_weights='Balanced')
