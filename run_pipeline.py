@@ -14,8 +14,8 @@ df_clean = basic_clean(df)
 df_advanced_clean = advanced_clean(df_clean)
 
 # Extract features and target variable
-X = extract_features(df_clean)
-y = df_clean['binding']
+X = extract_features(df_advanced_clean)
+y = df_advanced_clean['binding']
 
 # Split the data into training and validation sets
 x_train, x_val, y_train, y_val = make_split(X, y)
