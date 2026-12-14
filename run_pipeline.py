@@ -1,6 +1,6 @@
 import pandas as pd
 
-from src.clean import basic_clean
+from src.clean import basic_clean, advanced_clean
 from src.features import extract_features
 from src.split import make_split
 from src.train import train_eval
@@ -9,8 +9,9 @@ from src.train import train_eval
 # Load the raw data
 df = pd.read_csv('./data/raw/egfr_binders.csv')
 
-
+# Clean the data
 df_clean = basic_clean(df)
+df_advanced_clean = advanced_clean(df_clean)
 
 # Extract features and target variable
 X = extract_features(df_clean)
