@@ -43,9 +43,9 @@ for fold, (train_idx, val_idx) in enumerate(splits):
     model, auc_score = train_eval(x_train, y_train, 
                                   x_val, y_val, 
                                   iterations=1000, 
-                                  lr=0.1, 
-                                  depth=6, 
-                                  l2_leaf_reg=3, 
+                                  lr=0.02, 
+                                  depth=4, 
+                                  l2_leaf_reg=10,
                                   auto_class_weights='Balanced')
     
     fold_auc.append(auc_score)
