@@ -2,6 +2,8 @@
 
 **Author:** Kamyar Entezari ([@kamyar-entezari](https://github.com/kamyar-entezari)) · **Version:** `v0.4.9`
 
+**Author:** Kamyar Entezari ([@kamyar-entezari](https://github.com/kamyar-entezari)) · **Version:** `v0.4.9`
+
 A modular, leakage-audited machine learning pipeline for predicting **EGFR protein binder activity** from amino acid sequences (`data/raw/egfr_binders.csv`).
 
 > **TL;DR — Why the Headline Score Dropped from `0.9301` to `~0.65–0.66`:**
@@ -235,6 +237,7 @@ Outputs:
 1. **Fold error analysis (`notebooks/01_error_analysis.ipynb`):** Inspect cluster sizes, positive rates, sequence lengths, and train-to-val similarity distributions in **Fold 4** (`0.9492` CB) vs **Fold 0/3** (`0.51–0.56` CB).
 2. **Add high-signal structural & PLM features (`src/features.py`):** Enable `pae_interaction`, `esm_pll`, `iptm`, and `plddt` with strictly train-only imputation and scaling, and benchmark against a heavily regularized linear baseline (`LogisticRegression` / `Ridge`).
 3. **Stabilize CV & stop triple-splitting data:** Switch from 1-seed `5×3×4` sweeps to **`RepeatedStratifiedGroupKFold`** over a compact, heavily regularized grid, plus **best-iteration refit** on 100% of `x_train` (no inner split discarded at test time).
+<<<<<<< HEAD
 4. **Repository cleanup & hygiene:** Move percentile filtering after dedup (or inside train folds), migrate LightGBM `eval_set` → `eval_X`/`eval_y`, archive/delete `src/main.py`, move `src/test_kmer.py` out of `src/`, move baseline printing above tuning, replace `v0.4` header, serialize `best_params` as JSON, and add regression/leakage tests in `tests/test_pipeline.py`.
 
 ---
