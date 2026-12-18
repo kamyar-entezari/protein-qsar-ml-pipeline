@@ -1,5 +1,7 @@
 # protein-qsar-ml-pipline
 
+**Author:** Kamyar Entezari ([@kamyar-entezari](https://github.com/kamyar-entezari)) · **Version:** `v0.4.9`
+
 A modular, leakage-audited machine learning pipeline for predicting **EGFR protein binder activity** from amino acid sequences (`data/raw/egfr_binders.csv`).
 
 > **TL;DR — Why the Headline Score Dropped from `0.9301` to `~0.65–0.66`:**
