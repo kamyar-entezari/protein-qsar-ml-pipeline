@@ -51,7 +51,7 @@ from joblib import Parallel, delayed
             
 
 
-def _eval_single_config(config, model_name, X, y, splits):
+def _eval_single_config(config, model_name, X, y, splits, groups):
     train_aurocs = []
     val_aurocs = []
     val_auprcs = []
@@ -67,8 +67,10 @@ def _eval_single_config(config, model_name, X, y, splits):
             y_train=y_train,
             x_val=x_val,
             y_val=y_val,
+            groups_train=groups[train_idx],
             params=config,
             verbose=False,
+            early_stopping_rounds=50
         )
 
         train_probs = model.predict_proba(x_train)[:, 1]
@@ -88,9 +90,9 @@ def _eval_single_config(config, model_name, X, y, splits):
     }
 
 
-def test_hyperparams(model_name, param_configs, X, y, splits, n_jobs=8):
+def test_hyperparams(model_name, param_configs, X, y, splits, groups, n_jobs=8):
     tasks = (
-        delayed(_eval_single_config)(config, model_name, X, y, splits)
+        delayed(_eval_single_config)(config, model_name, X, y, splits, groups)
         for config in param_configs
     )
 

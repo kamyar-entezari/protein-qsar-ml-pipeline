@@ -1,34 +1,75 @@
 import pandas as pd
-from joblib import Parallel, delayed
 from xgboost import XGBClassifier
+from src.split import make_cluster_splits
 from catboost import CatBoostClassifier
 from lightgbm import LGBMClassifier, early_stopping
 from sklearn.metrics import roc_auc_score, average_precision_score, matthews_corrcoef
 
 
-def train_eval(model_name:str, x_train, y_train, x_val, y_val, params = None, scale_pos_weight = None, verbose: bool = True):
-    name = model_name.lower()
-    if scale_pos_weight == None:
-        scale_pos_weight = (y_train == 0).sum() / (y_train == 1).sum()
-    
-    # Initialize CatBoostClassifier with specified hyperparameters
-    model = get_model(model_name, params, scale_pos_weight)
-    
-    
-    if name == "catboost":
-        model.fit(x_train, y_train, eval_set=(x_val, y_val), early_stopping_rounds=50)
 
-    elif name == "lightgbm":
-        model.fit(
-            x_train, y_train,
-            eval_set=[(x_val, y_val)],
-            callbacks=[early_stopping(stopping_rounds=50, verbose=False)]
+def train_eval(model_name:str, 
+               x_train, 
+               y_train, 
+               x_val, 
+               y_val, 
+               groups_train,
+               scale_pos_weight = None,
+               params = None,
+               verbose: bool = True,
+               early_stopping_rounds: int = 50):
+    
+    
+    name = model_name.lower()
+    
+    inner_splits = make_cluster_splits(x_train, y_train, groups_train, 4)
+
+    trained = False
+    
+    for fold, (inner_train_idx, inner_val_idx) in enumerate(inner_splits):
+        x_inner_train, x_inner_val = x_train.iloc[inner_train_idx], x_train.iloc[inner_val_idx]
+        y_inner_train, y_inner_val = y_train.iloc[inner_train_idx], y_train.iloc[inner_val_idx]
+
+        assert set(groups_train[inner_train_idx]).isdisjoint(set(groups_train[inner_val_idx]))
+
+        if y_inner_train.nunique() < 2 or y_inner_val.nunique() < 2:
+            continue
+
+        fold_spw = scale_pos_weight
+        if name == "xgboost" and fold_spw is None:
+            fold_spw = (y_inner_train == 0).sum() / (y_inner_train == 1).sum()
+
+        model = get_model(model_name, params, fold_spw, early_stopping_rounds)
+
+        if name == "catboost":
+            model.fit(
+                x_inner_train,
+                y_inner_train,
+                eval_set=(x_inner_val, y_inner_val),
             )
 
-    elif name == "xgboost":
-        model.fit(x_train, y_train, eval_set=[(x_val, y_val)], verbose=False)
+        elif name == "lightgbm":
+            model.fit(
+                x_inner_train,
+                y_inner_train,
+                eval_metric="auc",
+                eval_X=x_inner_val, 
+                eval_y=y_inner_val,
+                callbacks=[early_stopping(stopping_rounds=early_stopping_rounds, verbose=False, first_metric_only=True)],
+            )
 
+        elif name == "xgboost":
+            model.fit(
+                x_inner_train,
+                y_inner_train,
+                eval_set=[(x_inner_val, y_inner_val)],
+                verbose=False,
+            )
 
+        trained = True
+        break
+
+    if not trained:
+        raise ValueError("No valid inner split containing both classes was found.")
 
     # Evaluate the model on the validation set    
     y_pred_proba = model.predict_proba(x_val)[:, 1]
@@ -37,11 +78,11 @@ def train_eval(model_name:str, x_train, y_train, x_val, y_val, params = None, sc
     # Print the validation AUC score
     
     # Print feature importances
-    important_features = model.feature_importances_
-    importance_df = pd.Series(important_features, index=x_train.columns)
     
     
     if verbose:
+        important_features = model.feature_importances_
+        importance_df = pd.Series(important_features, index=x_train.columns)
         print(f"Validation -> AUROC: {metrics['auroc']:.4f} | AUPRC: {metrics['auprc']:.4f} | MCC: {metrics['mcc']:.4f}")
         print(f"Feature importances:\n\n{importance_df.sort_values(ascending=False).head(10)}\n")
     
@@ -68,7 +109,10 @@ def evaluate_predictions(y_true, probs):
     return metrics
 
 
-def get_model(model_name: str, params: dict = None, scale_pos_weight: float = 1):
+def get_model(model_name: str, 
+              params: dict = None, 
+              scale_pos_weight: float = 1, 
+              early_stopping_rounds : int = None):
     params = params.copy() if params else {}
     name = model_name.lower()
     
@@ -83,10 +127,18 @@ def get_model(model_name: str, params: dict = None, scale_pos_weight: float = 1)
             "random_seed": 42,
             "verbose": 0,
             "auto_class_weights": "Balanced",
-            "thread_count": 2,
+            "thread_count": 1,
+            "allow_writing_files": False
         }
         default_params.update(params)
+        
+        if early_stopping_rounds is None:
+            default_params["early_stopping_rounds"] = None
+        else:
+            default_params["early_stopping_rounds"] = early_stopping_rounds
         return CatBoostClassifier(**default_params)
+    
+    
     
     elif name == "lightgbm":
         default_params = {
@@ -96,8 +148,8 @@ def get_model(model_name: str, params: dict = None, scale_pos_weight: float = 1)
             "class_weight": "balanced",
             "random_state": 42,
             "verbose": -1,
-            "n_jobs": 2,
-            "eval_metric" : "auc"
+            "n_jobs": 1,
+            
         }
         default_params.update(params)
         return LGBMClassifier(**default_params)
@@ -111,10 +163,16 @@ def get_model(model_name: str, params: dict = None, scale_pos_weight: float = 1)
             "scale_pos_weight": scale_pos_weight,
             "random_state": 42,
             "verbosity": 0,
-            "n_jobs": 2,
-            "early_stopping_rounds" : 50
+            "n_jobs": 1,
+            
         }
         default_params.update(params)
+        
+        if early_stopping_rounds is None:
+            default_params["early_stopping_rounds"] = None
+        else:
+            default_params["early_stopping_rounds"] = early_stopping_rounds
+        
         return XGBClassifier(**default_params)
     
     

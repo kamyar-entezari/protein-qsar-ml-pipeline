@@ -1,2 +1,17 @@
-/data
+# Data
+/data/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Model logs & temp files
+catboost_info/
+*.tfevents
+
+# Local/scratch notebooks & outputs
 notebooks/test/test.ipynb
+outputs/old/
+outputs/hparam_experiments.csv
+# outputs/nested_cv_results.csv  # uncomment if you don't want to track the latest results table
