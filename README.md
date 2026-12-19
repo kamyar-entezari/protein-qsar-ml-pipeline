@@ -25,13 +25,20 @@ A modular, leakage-audited machine learning pipeline for predicting **EGFR prote
 >    - **Best out-of-distribution (Unseen Teams / Unseen Length Regimes):** `struct_pllpr_4` (only **4 features**: `esm_pll_per_res`, `plddt`, `iptm`, `pae_interaction`) + `LogReg(C=0.05)` → **`0.7504 ± 0.0922` AUROC** (`0.3975` AUPRC) on unseen submitters and **`0.731` mean AUROC** across unseen scaffold length regimes (no OOD drop vs. `-0.0555` drop for the 31-feature model).
 
 ---
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/leakage_audit_progression_dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/leakage_audit_progression_light.png">
+    <img alt="Leakage audit waterfall and v0.5 recovery" src="assets/leakage_audit_progression_light.png" width="96%">
+  </picture>
+</p>
 
 ## 1. Problem & Dataset
 
 - **Task:** Binary classification (`binding`: `1` = binder, `0` = non-binder) on engineered EGFR protein sequences.
 - **Cleaned dataset scale:** **376** unique sequences — **55 positives** (`14.6%`) and **321 negatives** (`85.4%`), roughly a **5.8:1** class imbalance (~11 positives per outer fold in 5-fold CV).
 - **Random-chance baselines:** `AUROC = 0.500`, `AUPRC ≈ 0.146` (positive prevalence).
-- **Raw data path:** `data/raw/egfr_binders.csv` *(local / gitignored; not redistributed — sourced from Adaptyv Bio EGFR Binder Design Competition 2)*
+- **Raw data path:** `data/raw/egfr_binders.csv` *(local / gitignored; not redistributed — sourced from [Adaptyv EGFR Binder Design Competition 2](https://proteinbase.com/competitions/adaptyv-egfr-binder2) on Proteinbase)*
 - **Raw columns & leakage boundary:**
   - `['username', 'name', 'kd', 'binding_strength', 'binding', 'expression', 'sequence', 'dna', 'pae_interaction', 'esm_pll', 'iptm', 'plddt', 'similarity_check', 'design_models']`
   - **Excluded target/wet-lab leakage columns:** `kd` and `binding_strength` are direct binding readouts; `expression` is a post-synthesis experimental measurement and is excluded from pre-synthesis sequence/structure modeling.
@@ -273,6 +280,14 @@ Key takeaways:
 
 Testing `logreg_c0.05` on **unseen submitters/teams** (`Username`-grouped 5-fold CV) and **unseen length regimes** (`Leave-One-Length-Regime-Out`) showed a clear tradeoff between in-distribution accuracy and OOD generalization:
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/ood_nanobody_audit_dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/ood_nanobody_audit_light.png">
+    <img alt="In-distribution vs OOD crossover and length-regime heatmap" src="assets/ood_nanobody_audit_light.png" width="98%">
+  </picture>
+</p>
+
 #### A. Unseen Teams (`Username`-Grouped 5-Fold CV) & Unseen Length Regimes (`logreg_c0.05`)
 
 | Feature Set | # Feats | 5×5 Cluster AUROC | **Unseen Teams AUROC** | **Unseen Teams AUPRC** | Length OOD: `short_<=80` | Length OOD: `med_81-160` | Length OOD: `long_>160` | **Length OOD Mean** |
@@ -335,7 +350,7 @@ Because in-distribution and OOD evaluations favor different feature sets, `v0.5`
 - **Uncalibrated MCC threshold (`0.5`):** Class-balanced weighting shifts predicted probabilities upward (e.g., inflating recall and false positives at `0.5`). Rely on threshold-independent metrics (`AUROC`, `AUPRC`) until threshold tuning is fit strictly inside inner folds.
 - **LightGBM early-stopping API (`src/train.py`):** The legacy early-stopping path was updated from `eval_set` to `eval_X`/`eval_y` to address recent `LGBMDeprecationWarning` notices; verify compatibility with the installed LightGBM version if `RUN_LEGACY_NESTED_CV = True` is enabled.
 - **Asymmetric legacy tuning grid & feature collinearity:** In `v0.4.9`'s `lgbm_common`, L1/L2 regularization (`reg_lambda` / `reg_alpha`) was absent compared to CatBoost/XGBoost; high-capacity configs (`max_depth=7–8`, `num_leaves=63–127`, `min_child_samples=3`) remain oversized for ~150 inner samples. In `seq_only_28`, `kr_ratio` is collinear with `aa_K + aa_R`, and `mw` correlates at `0.993` with `seq_len` (dropped in `v0.5`'s `all_pllpr_no_mw_31` set).
-- **Repo hygiene:** `src/main.py` (outdated imports/signatures) and `src/test_kmer.py` (bare imports + `test_` prefix inside `src/` confuses `pytest`) need removal/relocation; empty scaffolding files (`configs/config.yaml`, `src/explain.py`, `tests/test_pipeline.py`) remain. (`catboost_info/` and `__pycache__/` were untracked from Git in commit `2a7778f`.)
+- **Repo hygiene:** `configs/config.yaml` remains as a placeholder file. (Legacy/empty files `src/main.py`, `src/test_kmer.py`, `src/explain.py`, and `tests/test_pipeline.py` were removed; `catboost_info/` and `__pycache__/` were untracked from Git in commit `2a7778f`.)
 
 ---
 
@@ -347,33 +362,42 @@ Because in-distribution and OOD evaluations favor different feature sets, `v0.5`
 protein-qsar-ml-pipeline/
 ├── run_pipeline.py                 # Entry point: v0.5 Repeated Cluster & OOD benchmarks (+ Nested CV)
 ├── requirements.txt                # Python dependencies
+├── LICENSE                         # MIT License
+├── .gitattributes
+├── .gitignore
+├── assets/                         # README figures (dark & light themes)
+│   ├── leakage_audit_progression_dark.png
+│   ├── leakage_audit_progression_light.png
+│   ├── ood_nanobody_audit_dark.png
+│   └── ood_nanobody_audit_light.png
+├── configs/
+│   └── config.yaml                 # Placeholder config
 ├── data/
+│   ├── README.md                   # Dataset placement & leakage policy
+│   ├── processed/                  # Local / gitignored
 │   └── raw/egfr_binders.csv        # Local / gitignored (not redistributed)
+├── notebooks/
+│   └── 01_error_analysis.ipynb     # Fold/cluster audit, esm_pll_per_res discovery, 5x5 & OOD benchmarks
 ├── outputs/
 │   ├── v0.5_benchmark_results.csv  # v0.5 5x5 Cluster, Username & Length-OOD summary
 │   ├── nested_cv_results.csv       # Per-fold v0.4.9 Nested CV metrics & winning params
-│   └── hparam_experiments.csv      # Local / gitignored legacy v0.4.8 sweep archive
-├── src/
-│   ├── clean.py                    # Sequence validation, outlier filter, dedup
-│   ├── features.py                 # ProtParam + AAC + structural/PLM features (esm_pll_per_res, v0.5)
-│   ├── split.py                    # 3-mer cosine clustering + StratifiedGroupKFold
-│   ├── train.py                    # LogReg Pipeline, leak-free GBDT training & model factory
-│   ├── tune.py                     # Parallel hyperparameter evaluation (groups-aware)
-│   ├── explain.py                  # Placeholder (SHAP / coefficient inspection planned)
-│   ├── main.py                     # Legacy entry point (deprecated)
-│   └── test_kmer.py                # Legacy similarity script (move out of src/)
-├── configs/config.yaml             # Placeholder
-├── notebooks/
-│   └── 01_error_analysis.ipynb     # Fold/cluster audit, esm_pll_per_res discovery, 5x5 & OOD benchmarks
-└── tests/
-    └── test_pipeline.py            # Placeholder (pytest suite planned)
+│   └── old/                        # Local / gitignored archive of legacy outputs
+├── scripts/
+│   └── make_figures.py             # Generates README figures (dark & light themes)
+└── src/
+    ├── __init__.py
+    ├── clean.py                    # Sequence validation, outlier filter, dedup
+    ├── features.py                 # ProtParam + AAC + structural/PLM features (esm_pll_per_res, v0.5)
+    ├── split.py                    # 3-mer cosine clustering + StratifiedGroupKFold
+    ├── train.py                    # LogReg Pipeline, leak-free GBDT training & model factory
+    └── tune.py                     # Parallel hyperparameter evaluation (groups-aware)
 ```
 
 ---
 
 ## 10. Quickstart
 
-1. Download the dataset locally and place it at `data/raw/egfr_binders.csv` (not redistributed in Git; see `data/README.md` if present).
+1. Download the dataset from [Proteinbase](https://proteinbase.com/competitions/adaptyv-egfr-binder2) and place it locally at `data/raw/egfr_binders.csv` (not redistributed in Git; see [`data/README.md`](data/README.md)).
 2. Install dependencies and run the `v0.5` pipeline from the repository root (so `src.*` imports and relative paths resolve cleanly):
 
 ```bash
@@ -392,7 +416,7 @@ Outputs:
 1. ~~**Fold error analysis (`notebooks/01_error_analysis.ipynb`):**~~ **Completed.** Diagnosed Cluster 5 transitive chaining, Cluster 1 VHH concentration, length/design-method confounding, and the AlphaFold drop on `med_81-160` nanobodies.
 2. ~~**Audit & engineer structural/PLM features + linear baseline (`v0.5`):**~~ **Completed.** Engineered `esm_pll_per_res` (`0.553 → 0.727` standalone AUROC), showed `LogisticRegression(C=0.05)` beats shallow GBDTs on fair `100% x_train` 5×5 Repeated Cluster CV (`0.7736` in-distribution / `0.7504` unseen-team OOD), and shipped both `all_pllpr_no_mw_31` and `struct_pllpr_4` tiers in `src/` and `run_pipeline.py`.
 3. **Fix sequence clustering & add PLM embeddings (`v0.6`, Next):** Replace single-linkage 3-mer `connected_components` with length-guarded / alignment-based clustering (e.g., MMseqs2), extract frozen **ESM-2** residue embeddings (mean-pooled) with regularized linear/MLP probes, and revisit Nested Optuna tuning once higher-signal representations are in place.
-4. **Repository cleanup & hygiene:** Move percentile filtering after dedup (or inside train folds), verify LightGBM `eval_X`/`eval_y` compatibility on the legacy ES path, archive/delete `src/main.py`, move `src/test_kmer.py` out of `src/`, serialize `best_params` as JSON, and add regression/leakage tests in `tests/test_pipeline.py`.
+4. **Repository cleanup & hygiene:** Move percentile filtering after dedup (or inside train folds), verify LightGBM `eval_X`/`eval_y` compatibility on the legacy ES path, populate or remove `configs/config.yaml`, serialize `best_params` as JSON, and add a `pytest` regression/leakage test suite.
 
 ---
 
